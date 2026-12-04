@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASCUA · un mundo escrito con letras</title>
+    <meta
+      name="description"
+      content="ASCUA es un proyecto conceptual: la página de un juego cuyo mundo se dibuja en vivo con letras. Bajas con el scroll y un caballero camina con la última brasa por cinco lugares."
+    />
+    <meta name="theme-color" content="#05080c" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:title" content="ASCUA" />
+    <meta
+      property="og:description"
+      content="Un mundo escrito con letras que se está apagando. Un caballero lleva la última brasa. Proyecto conceptual."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="preload" href="/ascua/fuentes/alegreya-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/ascua/fuentes/alegreya-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/ascua/fuentes/cascadia-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="module" crossorigin src="/ascua/assets/pagina-CSpQCx7U.js"></script>
+    <link rel="stylesheet" crossorigin href="/ascua/assets/pagina-BNvdTlJG.css">
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+    <header class="interfaz">
+      <a class="marca" href="#portada">ASCUA</a>
+      <nav class="riel" aria-label="Actos">
+        <ol>
+          <li><a href="#aldea" data-acto="aldea" style="--tono: var(--tono-aldea)"><span class="marca-acto" aria-hidden="true"></span><span class="nombre-acto"><span class="vo">Ir a: </span>La última aldea</span></a></li>
+          <li><a href="#sendero" data-acto="sendero" style="--tono: var(--tono-sendero)"><span class="marca-acto" aria-hidden="true"></span><span class="nombre-acto"><span class="vo">Ir a: </span>El camino de las hojas</span></a></li>
+          <li><a href="#lago" data-acto="lago" style="--tono: var(--tono-lago)"><span class="marca-acto" aria-hidden="true"></span><span class="nombre-acto"><span class="vo">Ir a: </span>El lago y la fogata</span></a></li>
+          <li><a href="#calabozo" data-acto="calabozo" style="--tono: var(--tono-calabozo)"><span class="marca-acto" aria-hidden="true"></span><span class="nombre-acto"><span class="vo">Ir a: </span>Los que olvidaron su nombre</span></a></li>
+          <li><a href="#dragon" data-acto="dragon" style="--tono: var(--tono-dragon)"><span class="marca-acto" aria-hidden="true"></span><span class="nombre-acto"><span class="vo">Ir a: </span>El primer fuego</span></a></li>
+        </ol>
+      </nav>
+      <div class="controles" hidden>
+        <p class="aviso-carga" role="status" aria-live="polite"></p>
+        <button type="button" class="control" id="pausa" aria-pressed="false">pausa</button>
+        <div class="calidad">
+          <button type="button" class="control" id="calidad" aria-expanded="false" aria-controls="menu-calidad">
+            calidad: <span id="calidad-actual">auto</span>
+          </button>
+          <fieldset class="menu-calidad" id="menu-calidad" hidden>
+            <legend class="vo">Calidad del mundo</legend>
+            <label><input type="radio" name="calidad" value="auto" checked /> automática</label>
+            <label><input type="radio" name="calidad" value="alta" /> alta</label>
+            <label><input type="radio" name="calidad" value="ligera" /> ligera</label>
+            <label><input type="radio" name="calidad" value="estampas" /> estampas</label>
+          </fieldset>
+        </div>
+      </div>
+    </header>
+
+    <main id="contenido" tabindex="-1">
+      <section id="portada" class="portada" aria-labelledby="titulo">
+        <h1 id="titulo">ASCUA</h1>
+        <div class="texto">
+          <p>El mundo se escribió con fuego. Ya casi no quedan letras.</p>
+          <p class="linea">Desplázate para caminar.</p>
+        </div>
+      </section>
+
+      <section id="aldea" class="acto" data-acto="aldea" aria-labelledby="t-aldea">
+        <div class="texto">
+          <h2 id="t-aldea">La última aldea</h2>
+          <p>Aquí todavía hay luz en las ventanas. Te llevas una brasa y la promesa de volver.</p>
+          <p class="linea">Exploras a pie un mundo hecho de las letras que aún recuerda.</p>
+        </div>
+      </section>
+
+      <section id="sendero" class="acto" data-acto="sendero" aria-labelledby="t-sendero">
+        <div class="texto">
+          <h2 id="t-sendero">El camino de las hojas</h2>
+          <p>El bosque suelta sus letras como hojas. Lo que cae no se pierde: se queda en el suelo, esperando.</p>
+          <p class="linea">Sin mapa ni marcadores. Te guían la luz y el viento.</p>
+        </div>
+      </section>
+
+      <section id="lago" class="acto" data-acto="lago" aria-labelledby="t-lago">
+        <div class="texto">
+          <h2 id="t-lago">El lago y la fogata</h2>
+          <p>Enciendes el campamento con tu brasa. Mientras arda, el mundo te recuerda.</p>
+          <p class="linea">Las fogatas guardan tu avance y reavivan lo que se apagó.</p>
+        </div>
+      </section>
+
+      <section id="calabozo" class="acto" data-acto="calabozo" aria-labelledby="t-calabozo">
+        <div class="texto">
+          <h2 id="t-calabozo">Los que olvidaron su nombre</h2>
+          <p>Bajo la piedra caminan los que se quedaron sin letras.</p>
+          <p class="linea">Espada y brasa: lees al enemigo, cortas, te cubres.</p>
+        </div>
+      </section>
+
+      <section id="dragon" class="acto" data-acto="dragon" aria-labelledby="t-dragon">
+        <div class="texto">
+          <h2 id="t-dragon">El primer fuego</h2>
+          <p>Al fuego que escribió el mundo no lo matas. Lo resistes.</p>
+          <p class="linea">Contra el dragón no hay espada que valga. Solo la brasa y el paso.</p>
+        </div>
+      </section>
+
+      <section id="cierre" class="cierre" aria-labelledby="t-cierre">
+        <div class="texto">
+          <h2 id="t-cierre">Lleva la brasa</h2>
+          <p class="enlaces"><a href="#portada">Volver al inicio</a><span aria-hidden="true"> · </span><a href="#como-se-hizo">Cómo se hizo</a></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pie">
+      <p class="aviso">ASCUA es un proyecto conceptual de Ángel García. No es un juego a la venta.</p>
+      <section id="como-se-hizo" aria-labelledby="t-como">
+        <h2 id="t-como" class="pie-titulo">Cómo se hizo</h2>
+        <p>
+          Cada cuadro se dibuja en tu navegador: una escena en tres dimensiones se traduce a letras de Cascadia
+          Mono, la misma tipografía de esta interfaz. Tu scroll mueve al caballero; un reloj aparte mueve el viento,
+          el agua y el fuego.
+        </p>
+      </section>
+      <section aria-labelledby="t-creditos">
+        <h2 id="t-creditos" class="pie-titulo">Créditos</h2>
+        <ul class="creditos">
+          <li>Tipografía Alegreya, de The Alegreya Project Authors (Huerta Tipográfica). Licencia SIL Open Font 1.1.</li>
+          <li>Tipografía Cascadia Mono, de Microsoft. Licencia SIL Open Font 1.1.</li>
+          <!-- Créditos de modelos 3D: se completan cuando el equipo del motor elija los modelos (PLAN.md §4). -->
+        </ul>
+      </section>
+    </footer>
+  </body>
+</html>

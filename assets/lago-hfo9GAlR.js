@@ -1,0 +1,128 @@
+import{$ as e,A as t,At as n,Bt as r,D as i,E as a,H as o,Ht as s,Lt as c,O as l,Qt as u,R as d,Rt as f,S as p,T as m,U as h,X as g,Xt as ee,Z as _,Zt as v,at as y,b,bn as te,d as ne,dt as x,f as S,ft as re,g as ie,hn as C,ht as ae,j as w,ln as oe,m as se,mt as T,n as ce,ot as le,rt as E,tt as ue,un as de,v as fe,w as D,wn as pe,x as me,xn as O,zt as k}from"./mundo-CdtLEnAG.js";import{i as he,t as ge}from"./personaje-DMY10EMU.js";import{t as _e}from"./roca-MpZSUHVn.js";import{r as ve,t as A}from"./ruinas-Dnqx_aDu.js";import{n as ye,t as be}from"./fuego-wDzQ9fLe.js";var xe=`
+varying vec3 vPos;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vPos = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`,Se=`
+${me}
+uniform sampler2D uReflejo;
+uniform mat4 uMatriz;
+uniform sampler2D uAtlas;
+uniform float uN;
+uniform float uDensidad;
+uniform vec3 uColorAgua;
+uniform vec3 uFondo;
+uniform vec2 uNiebla;
+uniform float uPropio; // intensidad de los glifos propios del agua (1; 0 solo para medir en verificar-render)
+uniform float uPaseCelda;
+// Nivel ligera: sin reflejo planar. Solo el brillo de la luna sobre el agua, calculado aquí mismo (rayo
+// reflejado contra el disco de la luna) y escrito con las letras propias del agua.
+uniform float uConReflejo;
+uniform vec3 uLunaPos;
+uniform float uLunaRadio;
+uniform sampler2D uLunaMapa;
+uniform vec3 uLunaColor;
+uniform vec3 uCieloAgua;
+varying vec3 vPos;
+
+// Brillo de la luna en el rayo reflejado desde p; -1 fuera del disco.
+float lunaEspejo(vec3 p) {
+  vec3 r = reflect(normalize(p - cameraPosition), vec3(0.0, 1.0, 0.0));
+  vec3 m = uLunaPos - p;
+  float dist = length(m);
+  vec3 M = m / dist;
+  float cosA = dot(r, M);
+  if (cosA <= 0.0) return -1.0;
+  vec3 der = normalize(cross(vec3(0.0, 1.0, 0.0), M));
+  vec3 arr = cross(M, der);
+  vec2 uv = vec2(dot(r, der), dot(r, arr)) / cosA * dist / uLunaRadio;
+  if (dot(uv, uv) > 1.0) return -1.0;
+  vec4 t = texture2D(uLunaMapa, uv * 0.5 + 0.5);
+  return t.a > 0.5 ? dot(t.rgb, vec3(0.3333)) : -1.0;
+}
+
+// rgb = imagen reflejada; a = 1 donde hay objeto (con sus letras) y 0 donde es cielo liso.
+vec4 reflejo(vec3 p) {
+  vec4 q = uMatriz * vec4(p, 1.0);
+  return texture2DProj(uReflejo, q);
+}
+
+void main() {
+  // El agua ya es letras (el reflejo ASCII + sus ondas): en el pase de celdas se marca como directa.
+  if (uPaseCelda > 0.5) {
+    gl_FragColor = vec4(0.0, 0.0, 3.0, 0.0);
+    return;
+  }
+  vec2 uv = vec2(vPos.x, -vPos.z);
+  vec2 celda = vec2(0.6, 1.0) / (uDensidad * uEscalaLetra);
+  vec2 g = uv / celda;
+  vec2 c = floor(g);
+  vec2 f = fract(g);
+  vec2 uvc = (c + 0.5) * celda;
+
+  // Ondulación continua en profundidad: las letras reflejadas se ondean sin rebanarse
+  // (un corrimiento por fila del agua partía en tiras las letras altas de nubes y fuego).
+  float ola = sin(vPos.z * 2.4 + uTiempo * 2.2) * 0.035 + (ruido(vec2(vPos.z * 0.9, uTiempo * 0.8)) - 0.5) * 0.05;
+  vec3 p = vec3(vPos.x + ola, vPos.y, vPos.z);
+  vec3 pc = vec3(uvc.x + ola, vPos.y, -uvc.y);
+  if (uConReflejo < 0.5) {
+    // La letra sale del centro de la celda, pero el borde del disco se recorta por píxel: así el brillo es
+    // redondo aunque la rejilla del agua sea gruesa (antes salía un rectángulo de celdas enteras).
+    float dentro = step(0.0, lunaEspejo(p));
+    float luna = dentro * max(lunaEspejo(pc), 0.12);
+    // Base de 0.2 (no 0.1): con 0.1 salían renglones enteros de '-' y ':' que se leían como franjas negras.
+    float ondaL = 0.2 + 0.25 * smoothstep(0.5, 0.85, ruido(vec2(uvc.x * 0.8 + uTiempo * 0.35, uvc.y * 2.6)));
+    float lum = 0.05 + luna * 0.9;
+    float idxL = floor(clamp(ondaL + (hash21(c + 7.0) - 0.5) * 0.08 + lum * 0.6, 0.0, 0.999) * uN);
+    // La letra se estira a lo alto (1.4×) dentro de su celda: las minúsculas de la rampa baja ocupan solo la
+    // franja media y, vistas en el plano del agua cerca de la cámara, dejaban renglones negros entre filas.
+    float tintaL = texture2D(uAtlas, vec2((idxL + f.x) / uN, 0.5 + (f.y - 0.5) * 0.72)).r;
+    vec3 tonoL = mix(mix(uColorAgua / 0.69, uCieloAgua / max(uCieloAgua.b, 1e-3), 0.7), uLunaColor, dentro);
+    vec3 resL = uFondo + tonoL * (0.45 + ondaL * 1.4 + lum * 1.5) * tintaL;
+    float nieblaL = smoothstep(uNiebla.x, uNiebla.y, distance(cameraPosition, vPos));
+    gl_FragColor = vec4(mix(resL, uFondo + (resL - uFondo) * 0.45, nieblaL), 1.0);
+    return;
+  }
+  vec4 r = reflejo(p);
+
+  // ¿Hay algo reflejado en esta celda? Se decide por celda para no mezclar medio glifo con medio otro.
+  // Se toma el máximo de 9 muestras repartidas en la celda con umbral bajo: basta un trazo tenue reflejado
+  // (las nubes) para que la celda sea del reflejo y el agua no ponga su propia letra encima. Además cuenta la
+  // presencia del objeto (alfa), no solo su tinta: las 9 muestras caían a menudo entre los trazos de una letra
+  // reflejada tenue (el borde de la luna, los renglones bajos de las copas) y el agua escribía encima.
+  float maxRefl = 0.0;
+  float maxA = 0.0;
+  for (int i = -1; i <= 1; i++) {
+    for (int j = -1; j <= 1; j++) {
+      vec3 q = pc + vec3(float(i) * celda.x * 0.35, 0.0, float(j) * celda.y * 0.35);
+      vec4 s = reflejo(q);
+      maxRefl = max(maxRefl, s.a * dot(max(s.rgb - uFondo, 0.0), vec3(0.3, 0.59, 0.11)));
+      maxA = max(maxA, s.a);
+    }
+  }
+  float cubre = max(smoothstep(0.02, 0.06, maxRefl), step(0.5, maxA));
+
+  // Glifos propios del agua: el cielo reflejado (llega liso) escrito en la rejilla del agua, con ondas que
+  // corren; las estrellas reflejadas dan letras más densas. Una sola letra por celda.
+  vec3 cieloCol = reflejo(pc).rgb;
+  float lumCielo = dot(cieloCol, vec3(0.2126, 0.7152, 0.0722));
+  float mc = max(cieloCol.r, max(cieloCol.g, cieloCol.b));
+  vec3 tonoCielo = mix(uColorAgua / 0.69, mc > 1e-4 ? cieloCol / mc : vec3(1.0), 0.7);
+  float onda = 0.1 + 0.25 * smoothstep(0.5, 0.85, ruido(vec2(uvc.x * 0.8 + uTiempo * 0.35, uvc.y * 2.6)));
+  float salto = (hash21(c + 7.0) - 0.5) * 0.08;
+  float idx = floor(clamp(onda + salto + lumCielo * 0.6, 0.0, 0.999) * uN);
+  float tinta = texture2D(uAtlas, vec2((idx + f.x) / uN, f.y)).r;
+  vec3 propio = uFondo + tonoCielo * (0.45 + onda * 1.4 + lumCielo * 1.5) * tinta * uPropio;
+
+  // Tinte leve: el reflejo conserva el color de cada objeto (el fuego sigue naranja).
+  vec3 espejo = uFondo + r.rgb * r.a * mix(vec3(1.0), uColorAgua * 1.8, 0.12);
+  // Por píxel, no por celda: una letra reflejada nunca queda cortada por la rejilla del agua;
+  // donde hay reflejo, el glifo propio del agua se apaga del todo para no encimar dos letras.
+  vec3 res = max(espejo, propio * (1.0 - cubre));
+
+  float niebla = smoothstep(uNiebla.x, uNiebla.y, distance(cameraPosition, vPos));
+  gl_FragColor = vec4(mix(res, uFondo + (res - uFondo) * 0.45, niebla), 1.0);
+}
+`;function Ce(e){let t=new de({vertexShader:xe,fragmentShader:Se,uniforms:{...e.comunes,uReflejo:{value:e.reflejo},uMatriz:{value:e.matriz},uAtlas:{value:e.atlas.textura},uN:{value:e.atlas.n},uDensidad:{value:e.densidad},uColorAgua:{value:new E(`#3a8fb0`)},uFondo:{value:b},uNiebla:{value:new te(26,60)},uPropio:{value:1},uPaseCelda:{value:0},uConReflejo:{value:+!!e.reflejo},uLunaPos:{value:e.luna?.pos??new O(0,50,-60)},uLunaRadio:{value:e.luna?.radio??4},uLunaMapa:{value:e.luna?.mapa??null},uLunaColor:{value:e.luna?.color??new E(`#c4d8f7`)},uCieloAgua:{value:e.luna?.cielo??new E(`#1c3150`)}}});return t.userData.directo=!0,t}var j=14;function M(e,t,n=j){let r=new k(e,new s({color:t,roughness:.95,metalness:0,side:2}));return r.castShadow=!0,r.receiveShadow=!0,r.userData.ascii={densidad:n,modo:0},r}function N(e,t,n,r,i=j){let a=e.distanceTo(t),o=M(new y(n,n,a,8),r,i);return o.position.copy(e).add(t).multiplyScalar(.5),o.quaternion.setFromUnitVectors(new O(0,1,0),t.clone().sub(e).normalize()),o}function P(e,t,n,r){let i=[],a=[];for(let a=0;a<=10;a++)for(let o=0;o<=24;o++){let s=-e+2*e*o/24,c=a/10,l=1-Math.abs(s/e)**6,u=.07*Math.sin(Math.PI*c)*l,d=.022*c*Math.sin(s/e*Math.PI*5.5+r)*l,f=Math.hypot(t,n),p=u+d;i.push(s,n*(1-c)-t/f*p,r*(t*c-n/f*p))}for(let e=0;e<10;e++)for(let t=0;t<24;t++){let n=e*25+t,r=n+1,i=n+24+1,o=i+1;a.push(n,i,r,r,i,o)}let o=new _;return o.setAttribute(`position`,new x(i,3)),o.setIndex(a),o.computeVertexNormals(),o}function we(e={}){let t=(e.largo??2.3)/2,n=(e.ancho??1.9)/2,r=e.alto??1.4,i=new T,a=`#8f7c58`;for(let e of[-1,1])i.add(M(P(t,n,r,e),a,26));let o=new _;o.setAttribute(`position`,new x([-t,r,0,-t,0,n,-t,0,-n],3)),o.computeVertexNormals(),i.add(M(o,a,26));let s=`#5a3f28`,c=`#b9a57c`;i.add(N(new O(-t-.01,r,0),new O(-t-.01,0,0),.008,c,40));let l=M(new v(n*1.7,r*.95),`#0d0906`,12);l.rotation.y=Math.PI/2,l.position.set(t-.25,r*.47,0),i.add(l);for(let e of[-1,1]){let a=new _;a.setAttribute(`position`,new x([t,r,0,t+.04,0,e*n,t+.1,0,e*n*.42].flat(),3)),a.computeVertexNormals(),i.add(M(a,`#7e6c4c`,26));let o=new O(t+.06,r*.78,e*n*.2),s=new O(t+.08,.06,e*n*.62);i.add(N(o,s,.045,`#6f5f43`,26));let l=o.clone().lerp(s,.5);i.add(N(l.clone().add(new O(0,.04,0)),l.clone().add(new O(0,-.04,0)),.055,c,40))}for(let e of[-1,1]){i.add(N(new O(e*(t+.04),0,0),new O(e*(t+.04),r+.12,0),.03,s,20));let a=new O(e*(t+.04),r+.08,0),o=new O(e*(t+.85),0,0);i.add(N(a,o,.012,c,30)),i.add(N(o,o.clone().setY(.18),.025,s,30));for(let a of[-1,1]){let o=new O(e*t*.6,r*.45,a*n*.55),l=new O(e*t*.75,0,a*(n+.6));i.add(N(o,l,.01,c,30)),i.add(N(l,l.clone().setY(.15),.022,s,30))}}return i.add(N(new O(-t-.04,r+.02,0),new O(t+.04,r+.02,0),.028,s,20)),i}function Te(e){let t=new T;for(let n=0;n<9;n++){let r=n/9*Math.PI*2+.3,i=.5+.04*Math.sin(n*2.3),a=_e(e+n,.13+.03*(n*7%3));a.position.set(Math.cos(r)*i,.02,Math.sin(r)*i),a.rotation.y=r*1.7,t.add(a)}let n=M(new ue(.38,18),`#2c2622`,16);n.rotation.x=-Math.PI/2,n.position.y=.015,t.add(n);let r=`#6a4a30`;t.add(N(new O(-.34,.06,-.1),new O(.34,.06,.12),.055,r,22)),t.add(N(new O(-.1,.07,.32),new O(.12,.07,-.32),.05,r,22));for(let e=0;e<4;e++){let n=e/4*Math.PI*2+.6;t.add(N(new O(Math.cos(n)*.3,.02,Math.sin(n)*.3),new O(0,.5,0),.04,r,22))}return t}function Ee(){let e=new T,t=M(new y(.17,.19,1.4,12),`#7a5636`,16);t.rotation.z=Math.PI/2,t.position.y=.15,e.add(t);let n=M(new C(.22,12,8),`#a08a62`,18);return n.scale.set(.9,1.15,.8),n.position.set(.85,.24,.12),e.add(n),e}var F={x:0,z:6.5,rx:10,rz:5.5},I=.02,L={x:0,z:.8,radio:2.2,y:.12},De=.6,R=.5;function Oe(e,t){let n=F.rx,r=F.rz,i=Math.abs(e-F.x),a=Math.abs(t-F.z),o=Math.SQRT1_2,s=Math.SQRT1_2;for(let e=0;e<4;e++){let e=(n*n-r*r)*o**3/n,t=(r*r-n*n)*s**3/r,c=n*o-e,l=r*s-t,u=i-e,d=a-t,f=Math.hypot(c,l),p=Math.hypot(u,d)||1e-9;o=m((u*f/p+e)/n,0,1),s=m((d*f/p+t)/r,0,1);let h=Math.hypot(o,s)||1;o/=h,s/=h}let c=Math.hypot(i-n*o,a-r*s);return(i/n)**2+(a/r)**2<1?-c:c}function ke(e,n){let r=(e-F.x)/F.rx,i=(n-F.z)/F.rz,a=Math.hypot(r,i)||1,o=r/a,s=i/a,c=.85*D(o*1.7,s*1.7,4.3,4,11)+.45*t(o*6.5,s*6.5,8.1,12);return-.25+.11*Math.tanh(2.4*c)}function z(e,t){let n=.035*D(e*.11,.5,t*.11,3,21),r=.012*D(e*1.1,1.5,t*1.1,3,22),a=.135+n+r,o=w(-3,-30,t);if(o>0){let n=3.05+.6*D(e*.045,2.5,t*.045,4,23),r=.45*D(e*.16,3.5,t*.16,4,24),s=.38*p(e*.085,4.5,t*.085,3,25)-.19,c=.07*D(e*.9,5.5,t*.9,3,26),l=o*(n+r+s)+.035*Math.max(0,-30-t),u=o*w(-.3,.05,D(e*.05,11.5,t*.05,2,32));if(u>0){let e=l/R,t=Math.floor(e);l=i(l,(t+w(.7,1,e-t))*R,.92*u)}a+=l+o*c}let s=w(17,42,Math.abs(e));s>0&&(a+=s*(1.4+.5*D(e*.07,6.5,t*.07,3,27)));let c=w(16,42,t);c>0&&(a+=c*(.7+.3*D(e*.09,7.5,t*.09,3,28)));let l=Math.hypot(e-L.x,t-L.z),u=1-w(L.radio,L.radio+1.2,l);return u>0&&(a=i(a,L.y+.006*D(e*1.4,8.5,t*1.4,2,29),u)),a}function B(e,n){let r=z(e,n),i=Oe(e,n);if(i>2.5)return r;let o=I+De*(i-ke(e,n)),s=-.6+.06*D(e*.25,9.5,n*.25,3,30)+.025*t(e*1.3,10.5,n*1.3,31);return a(l(o,r,.03),s,.2)}function V(e,t,n,r,a){e.r=i(e.r,t,a),e.g=i(e.g,n,a),e.b=i(e.b,r,a)}function H(e,n,r,i,a){let o=.65*D(e*.3,.3,r*.3,4,41)+.35*D(e*1.4,.9,r*1.4,3,46),s=t(e*3.1,.7,r*3.1,42);a.setRGB(.12,.19,.08),V(a,.17,.235,.1,w(0,.45,o)),V(a,.07,.13,.055,w(0,-.4,o)),V(a,.19,.15,.1,.55*w(.32,.55,D(e*.8,1.9,r*.8,3,43)));let c=1+.14*s;a.r*=c,a.g*=c,a.b*=c,V(a,.25,.25,.13,.35*w(.8,3,n)*w(-.1,.4,o));let l=Oe(e,r)-ke(e,r),u=.9+1.5*w(-.3,.3,D(e*.18,2.9,r*.18,3,47));if(V(a,.11,.085,.06,w(u+.4*o,0,l)*.95),V(a,.3,.27,.22,w(.15,.35,D(e*.5,3.9,r*.5,3,48))*w(.9,.1,l)*w(-.05,.05,l)*(.6+.4*w(-.2,.4,t(e*9,4.9,r*9,49)))),n<.02){a.setRGB(.12,.1,.075);let e=w(0,-.6,n);a.multiplyScalar(1-.4*e+.08*s)}let d=w(.93,.82,i);if(d>0){let t=.26+.06*D(e*1.2,n*1.2,r*1.2,3,44)+.05*p(e*2,n*3,r*2,2,45);V(a,t,t*.98,t*.94,d)}}function*Ae(){let e=new v(90,90,320,320);e.rotateX(-Math.PI/2);let t=e.getAttribute(`position`),n=e.parameters.widthSegments+1;for(let e=0;e<t.count;e++)t.setY(e,B(t.getX(e),t.getZ(e))),(e+1)%n===0&&(yield);yield,e.computeVertexNormals(),yield;let r=e.getAttribute(`normal`),i=new Float32Array(t.count*3),a=new E;for(let e=0;e<t.count;e++)H(t.getX(e),t.getY(e),t.getZ(e),r.getY(e),a),i[e*3]=m(a.r,0,1),i[e*3+1]=m(a.g,0,1),i[e*3+2]=m(a.b,0,1),(e+1)%n===0&&(yield);yield,e.setAttribute(`color`,new g(i,3)),e.computeBoundingBox(),e.computeBoundingSphere();let o=d(e,9,.95);return o.name=`terreno`,o}function je(e){let t=e>>>0;return()=>{t=t+0x6d2b79f5>>>0;let e=t;return e=Math.imul(e^e>>>15,e|1),e^=e+Math.imul(e^e>>>7,e|61),((e^e>>>14)>>>0)/4294967296}}function U(e,t){let n=Math.imul(e|0,374761393)^Math.imul(t|0,668265263);return n=Math.imul(n^n>>>13,0x4bf19f61),((n^n>>>16)>>>0)/4294967296}function W(e,t){let n=Math.floor(e),r=Math.floor(t),i=e-n,a=t-r,o=i*i*(3-2*i),s=a*a*(3-2*a),c=U(n,r),l=U(n+1,r),u=U(n,r+1),d=U(n+1,r+1);return c+(l-c)*o+(u-c)*s+(c-l-u+d)*o*s}function Me(e,t){let n=0,r=.5;for(let i=0;i<5;i++)n+=r*W(e,t),e=e*2.03+11.7,t=t*2.03+5.3,r*=.5;return n}var Ne=(()=>{let e=je(1969),t=[];for(let n=0;n<70;n++){let r=e()*Math.PI*2,i=Math.sqrt(e())*.44,a=n<6?.05+e()*.06:.01+e()*.028;t.push([.5+Math.cos(r)*i,.5+Math.sin(r)*i,a])}return t})();function G(e,t){let n=(e-.5)/.5,r=(t-.5)/.5,i=n*n+r*r;if(i>=.98*.98)return{alfa:0,brillo:0};let a=.92-.78*Pe(.5,.62,Me(e*3.2+4.7,t*3.2+2.9))+(Me(e*18,t*18)-.5)*.28;for(let[n,r,i]of Ne){let o=Math.hypot(e-n,t-r)/i;o<1.35&&(a+=o<1?-.4*(1-o*o):0,a+=.22*Math.exp(-((o-1)**2)/.02))}return a*=.5+.5*Math.sqrt(1-i),{alfa:1,brillo:Math.min(1,Math.max(0,a))}}function Pe(e,t,n){let r=Math.min(1,Math.max(0,(n-e)/(t-e)));return r*r*(3-2*r)}function Fe(t=256){let n=document.createElement(`canvas`);n.width=t,n.height=t;let r=n.getContext(`2d`),i=r.createImageData(t,t);for(let e=0;e<t;e++)for(let n=0;n<t;n++){let{alfa:r,brillo:a}=G((n+.5)/t,(e+.5)/t),o=(e*t+n)*4;i.data[o]=235*a,i.data[o+1]=240*a,i.data[o+2]=248*a,i.data[o+3]=r*255}r.putImageData(i,0,0);let a=new e(n);return a.colorSpace=``,a}function Ie(e){let t=Fe(),n=new k(new v(e,e),new r({map:t,color:new E(.32,.32,.32),transparent:!0,alphaTest:.5,fog:!1}));return n.userData.ascii={densidad:22/e,modo:2,tamPlano:[e,e],uniforme:{value:22/e}},n.userData.recorte={mapa:t,corte:.5},n}function K(e,t,n){let r=Math.imul(e|0,374761393)^Math.imul(t|0,668265263)^Math.imul(n|0,0x55fdc781);return r=Math.imul(r^r>>>13,0x4bf19f61),((r^r>>>16)>>>0)/4294967296}function Le(e,t,n){let r=Math.floor(e),i=Math.floor(t),a=e-r,o=t-i,s=a*a*(3-2*a),c=o*o*(3-2*o),l=K(r,i,n),u=K(r+1,i,n),d=K(r,i+1,n),f=K(r+1,i+1,n);return l+(u-l)*s+(d-l)*c+(l-u-d+f)*s*c}function Re(e,t,n){let r=0,i=.5;for(let a=0;a<5;a++)r+=i*Le(e,t,n+a),e*=2.1,t*=2.1,i*=.5;return r}function ze(e){let t=e>>>0;return()=>{t=t+0x6d2b79f5>>>0;let e=t;return e=Math.imul(e^e>>>15,e|1),e^=e+Math.imul(e^e>>>7,e|61),((e^e>>>14)>>>0)/4294967296}}function Be(e){let t=ze(e*7919+1),n=7+Math.floor(t()*4),r=[];for(let e=0;e<n;e++){let i=.14+.72*(e+t()*.8)/n,a=1-Math.abs(i-.5)*1.6,o=(.06+t()*.07)*(.6+.6*a);r.push([i,.3+o*.9+t()*.06,o])}return r}function Ve(e,t,n,r=.42){let i=0,a=0;for(let[o,s,c]of Be(n)){let n=e-o,l=(t-s)*r,u=1-Math.hypot(n,l)/c;u>i&&(i=u,a=.5+.5*Math.max(-1,Math.min(1,l/c)))}let o=.08+.4*Re(e*6+2.1,3.7,n*31),s=Math.min(1,Math.max(0,(t-o)/.12)),c=Re(e*9,t*4,n*17);return{dens:Math.max(0,Math.min(1,(i*2.2+(c-.5)*1.3)*s)),luz:Math.max(0,Math.min(1,a*.75+c*.45))}}function He(t,n,i){let a=document.createElement(`canvas`);a.width=256,a.height=112;let o=a.getContext(`2d`),s=o.createImageData(256,112);for(let e=0;e<112;e++)for(let r=0;r<256;r++){let{dens:a,luz:o}=Ve((r+.5)/256,1-(e+.5)/112,t,i/n),c=a,l=Math.min(1,Math.max(0,(c-.3)/.45)),u=(.3+.75*o)*(.25+.75*l*l*(3-2*l)),d=(e*256+r)*4;s.data[d]=150*u,s.data[d+1]=165*u,s.data[d+2]=185*u,s.data[d+3]=c*255}o.putImageData(s,0,0);let c=new e(a);c.colorSpace=``;let l=new k(new v(n,i),new r({map:c,color:new E(.24,.24,.24),transparent:!0,alphaTest:.3,fog:!1,depthWrite:!1}));return l.userData.ascii={densidad:2.3,modo:2,tamPlano:[n,i]},l.userData.recorte={mapa:c,corte:.3},l}function q(e,t,n,r){return{pos:{x:e.x,y:2*r-e.y,z:e.z},objetivo:{x:t.x,y:2*r-t.y,z:t.z},arriba:{x:n.x,y:-n.y,z:n.z}}}var Ue=new f().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);function We(e,t,n,r){e.updateMatrixWorld();let i=e.matrixWorld.elements,a={x:i[4],y:i[5],z:i[6]},o={x:e.position.x-i[8],y:e.position.y-i[9],z:e.position.z-i[10]},s=q(e.position,o,a,r);t.copy(e),t.position.set(s.pos.x,s.pos.y,s.pos.z),t.up.set(s.arriba.x,s.arriba.y,s.arriba.z),t.lookAt(s.objetivo.x,s.objetivo.y,s.objetivo.z),t.updateMatrixWorld(),t.updateProjectionMatrix(),n.copy(Ue).multiply(t.projectionMatrix).multiply(t.matrixWorldInverse)}var Ge=new O(-3.8,38,-71.5),Ke=.5,qe=26,Je=13,J=new O(-.2,0,13),Y=new O(2.3,0,13.25),X=new O(.05,0,13.95),Ye=[[-1.2,16.6],[-1.25,14.7],[-1.3,12.8]],Xe=.7,Z={apaisado:{sigue:{pos:[-.4,6.3,6.2],obj:[-.7,0,-2.2]},fin:{pos:[-1.6,8.6,26.5],obj:[-.9,.6,10.8]}},retrato:{sigue:{pos:[-.24,6.38,6.04],obj:[-.68,.15,-3.48]},fin:{pos:[-1.9,6.8,20.9],obj:[-1.1,.9,10.9]}},vertical:{sigue:{pos:[.11,7.3,6.84],obj:[-.6,-.6,-3.8]},fin:{pos:[-.95,7,20.8],obj:[-.4,1,10.8]}}};function Ze(e,t,n,r,i){let a=e=>Math.min(1,Math.max(0,e)),o=t>=9/16,s=o?Z.retrato:Z.vertical,c=o?Z.apaisado:Z.retrato,l=a(o?(t-9/16)/(16/9-9/16):(t-390/844)/(9/16-390/844)),u=a((e-.55)/.45),d=u*u*(3-2*u),f=(e,t,n)=>e[n]+(t[n]-e[n])*l,p=[n.x,n.y,n.z],m=[0,1,2].map(e=>{let t=p[e]+f(s.sigue.pos,c.sigue.pos,e);return t+(f(s.fin.pos,c.fin.pos,e)-t)*d}),h=[0,1,2].map(e=>{let t=p[e]+f(s.sigue.obj,c.sigue.obj,e);return t+(f(s.fin.obj,c.fin.obj,e)-t)*d});r.set(m[0],m[1],m[2]),i.set(h[0],h[1],h[2])}var Qe=30,$e=.86,et=new O(0,.6,0),tt=new O(0,.25,0),nt=Math.tan(c.degToRad(17)),Q=e=>e*e*(3-2*e),$=e=>Math.min(1,Math.max(0,e)),rt=[[-1.15,24],...Ye],it=.6,at=new E(`#1c1610`);function ot(e,t){let n=1/0;for(let r=0;r+1<rt.length;r++){let[i,a]=rt[r],[o,s]=rt[r+1],c=o-i,l=s-a,u=$(((e-i)*c+(t-a)*l)/(c*c+l*l));n=Math.min(n,Math.hypot(e-i-c*u,t-a-l*u))}return n}function st(e){return Q($((e-.8)/.1))}async function ct(e){let{recursos:t,renderer:r}=e,{comunes:i}=t,a=ne(t),s=t.nivel===`alta`,l=new oe;l.fog=new re(`#0c1828`,.035);let d=new ee(34,9/16,.1,220),p=(e,t)=>B(e,t)<I+.03,m=new O(-.6,.72,.36).normalize(),g=new E(`#c4d8f7`),_=new le(g,5.5);_.position.copy(m).multiplyScalar(40),_.castShadow=!0,_.shadow.mapSize.set(s?2048:1024,s?2048:1024),Object.assign(_.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100}),_.shadow.bias=-6e-4,_.shadow.normalBias=.03,l.add(_,_.target);let v=new le(`#9fc0ff`,1.8);v.position.copy(Ge).normalize().multiplyScalar(40),l.add(v);let y=new le(`#8fb0dc`,.6);y.position.set(8,6,14),l.add(y),l.add(new ae(`#6f93c8`,`#24382c`,1.7));let te=new u(`#ff6a1c`,qe,16,1.6);l.add(te);let x=await h(Ae());x.material.color.setScalar(.45),await o();{let e=x.geometry.getAttribute(`position`),t=x.geometry.getAttribute(`color`),n=new E;for(let r=0;r<e.count;r++){let i=1-Q($((ot(e.getX(r),e.getZ(r))-it)/.4));i<=0||(n.fromBufferAttribute(t,r).lerp(at,.85*i),t.setXYZ(r,n.r,n.g,n.b))}}l.add(x),await o(),S(l,B,A(1,5.2),-4.6,-3.6,.2),await o(),S(l,B,A(2,3.1),4.3,-4.2,1.1),await o(),S(l,B,A(3,4.2),-1.8,-7.4,.6),await o(),S(l,B,A(4,2),6.8,-1.6,2),S(l,B,A(5,5.6),1.6,-10.5,.3),await o(),S(l,B,await h(ve(6,5.5,2.8)),-7.6,-6.4,.35),await o(),S(l,B,await h(ve(7,4.2,1.9)),3.6,-8.8,-.25);for(let[e,t,n,r,i]of[[11,1.3,-6.3,2.6,.4],[12,1,6.1,2.2,1.3],[13,1.6,9,5.4,2.2],[14,1.4,-9.6,5.2,.9],[15,.45,2.9,1.7,.2],[16,.35,-3.4,1.9,1.7],[17,.9,3,8.8,.5],[18,.6,-1.9,-2.2,2.6]]){let a=_e(e,t);a.material.color.multiplyScalar(.8),S(l,B,a,n,r,i,t*.25),await o()}await o();let C=[];for(let[e,n,r,i,a]of[[22,6.5,`otono`,7.6,-6.2],[23,9.5,`pino`,-11.5,-12],[24,10.5,`pino`,12.5,-14],[25,11,`pino`,-8.5,-18],[26,9,`pino`,6,-21],[27,8,`pino`,-16,-5],[28,6,`otono`,15,1]]){let{hojas:c}=await se(l,t,B,{semilla:e,alto:n,tipo:r,x:i,z:a,dirLuna:m,colorLuna:g,fraccionHojas:s?1:.25});C.push(c),await o()}await o();let w=await ie(l,t,{semilla:7,centro:[0,-2],radio:34,densidad:s?60:20,altura:B,esAgua:(e,t)=>p(e,t)||ot(e,t)<.7||Math.hypot(e-J.x,t-J.z)<1.1||Math.abs(e-Y.x)<1.5&&Math.abs(t-Y.z)<1.4||Math.abs(e-X.x)<.9&&Math.abs(t-X.z)<.4,color:`#58dca6`,dirLuna:m,colorLuna:g});for(let e of[...w.mallas,...C]){let t=e.material.uniforms;t.uNiebla.value.set(12,30),t.uNieblaPiso.value=.25}let T=new O,de=new O,D=be({atlas:t.rampa,comunes:i,fondo:b,densidad:40,ancho:1.5});l.add(D);for(let e of[J,Y,X])e.y=B(e.x,e.z);let me=Math.atan2(-(J.z-Y.z),J.x-Y.x),xe=S(l,B,we(),Y.x,Y.z,me,.02),Se=S(l,B,Te(40),J.x,J.z,.3,.02),j=S(l,B,Ee(),X.x,X.z,.15,.04);xe.name=`tienda`,Se.name=`fogata`,j.name=`asiento`;let M={value:new O(J.x,J.y+.08,J.z)},N={value:0},P=be({atlas:t.rampa,comunes:i,fondo:b,densidad:16,origen:M,tamano:N,ancho:2});P.scale.set(3,2.3,1),P.position.set(J.x,J.y+.08+1.25,J.z),P.visible=!1,l.add(P);let F=new u(`#ffb070`,0,14,1.4);F.position.set(J.x,J.y+.7,J.z),l.add(F),await o();let L=Ie(10),De=L.userData.ascii.uniforme;L.position.copy(Ge),l.add(L);let R=[];{let e=new O(1,0,0),t=Ge.clone().normalize(),n=new O().crossVectors(e,t).normalize();for(let[r,i,a,o]of[[1,-15,6,24],[2,-2,14,22],[3,11,10,18],[4,-24,15,20]]){let s=He(r,o,o*.42),c=L.position.clone().addScaledVector(e,i).addScaledVector(n,a).addScaledVector(t,-6);s.position.copy(c),l.add(s),R.push({malla:s,base:c})}}await o();let[Oe,ke]=e.tam,z=s?new pe(Math.round(Oe*Ke),Math.round(ke*Ke),{minFilter:n,magFilter:n,generateMipmaps:!1}):null,V=z?ce(r,z.width,z.height,t.rampa,{fondo:b,comunes:i,flotante:e.flotante,todo:t.todo}):null,H=new ee,je=new f,U=new k(new ue(1,128),Ce({atlas:t.rampa,comunes:i,reflejo:z?z.texture:null,matriz:je,densidad:12,luna:{pos:Ge,radio:5,mapa:L.material.map,color:new E(`#c9dcf5`),cielo:new E(`#1c3150`)}}));U.scale.set(11.5,7,1),U.rotation.x=-Math.PI/2,U.position.set(0,I,6.5),l.add(U),fe(l,i);let W=await ge({antorcha:!0}),Me=W.antorcha,Ne=he({puntos:Ye,altura:B,zancada:W.zancada});l.add(W.grupo);let G=Ne.en(1),Pe=Math.atan2(J.x-G.x,J.z-G.z),Fe=Z.apaisado.fin.pos,K=Math.atan2(Fe[0]-G.x,Fe[2]-G.z);function Le(e){L.lookAt(e.position);for(let t of R)t.malla.lookAt(e.position);ye(D,e),ye(P,e)}let Re=new O,ze=new O;function Be(e,t){let n=Q($((e-Xe)/.1)),r=Q($((e-.9)/.1));return t+Math.atan2(Math.sin(Pe-t),Math.cos(Pe-t))*n+(K-Pe)*r}function Ve(e){return e<$e?{bajar:Q($((e-.8)/.06))}:{plantada:q,clavar:Q($((e-$e)/.04)),soltar:Q($((e-.9)/.06))}}let q=new O;{let e=Ne.en(1);W.grupo.position.set(e.x,e.y-W.pisoLocal(e.fase,e.peso),e.z),W.grupo.rotation.set(0,Be($e,e.rumbo)-W.frente,0),W.grupo.updateMatrixWorld(!0),W.posar(e.fase,e.peso,0,{bajar:1}),Me.palo.getWorldPosition(q),q.y=B(q.x,q.z)}function Ue(e,t,n){let r=$(e),a=Ne.en(r/Xe);W.grupo.position.set(a.x,a.y-W.pisoLocal(a.fase,a.peso),a.z),W.grupo.rotation.set(0,Be(r,a.rumbo)-W.frente,0),W.grupo.updateMatrixWorld(!0),W.posar(a.fase,a.peso,t,Ve(r)),Me.punta.getWorldPosition(T),D.position.copy(T).add(et),de.copy(T).add(tt),te.position.copy(de);let o=st(r);N.value=1.8*o,P.visible=o>0;let s=.82+.1*Math.sin(t*11)*Math.sin(t*6.1+2)+.08*Math.sin(t*19+1);F.intensity=Qe*o*s,te.intensity=qe*(.82+.1*Math.sin(t*13)*Math.sin(t*7.3+1)+.08*Math.sin(t*23+2)),i.uOrigenFuego.value.copy(T),o>0?(i.uLuz.value.set(J.x,J.y+.9,J.z),i.uIntensidad.value=3.2*o):(i.uLuz.value.copy(de),i.uIntensidad.value=2.6),i.uColorLuz.value.set(o>0?`#ff9a3c`:`#ff6a1c`),d.fov=n<9/16?2*c.radToDeg(Math.atan(9/16*nt/n)):34,d.aspect=n,d.updateProjectionMatrix(),Ze(r,n,a,ze,Re),d.position.copy(ze),d.lookAt(Re),d.updateMatrixWorld();for(let e of R)e.malla.position.copy(e.base),e.malla.position.x+=t*.5}function rt(){if(!V||!z)return;let e=Math.max(Je,22*i.uEscalaLetra.value);De.value=e/10/i.uEscalaLetra.value,We(d,H,je,I),Le(H),U.visible=!1,i.uEspejo.value=1;let t=i.uKMax.value,n=i.uKMin.value,r=i.uKCaballero.value,a=i.uKDirecto.value,o=i.uAltoBufer.value,s=z.height/Math.max(1,o);i.uKMax.value=Math.max(n,i.uCeldaGeneral.value)*s,i.uKMin.value=n*s,i.uKCaballero.value=r*s,i.uKDirecto.value=Math.max(n,i.uCeldaGeneral.value)*s,i.uAltoBufer.value=z.height,V.render(l,H,z,!0),i.uKMax.value=t,i.uKMin.value=n,i.uKCaballero.value=r,i.uKDirecto.value=a,i.uAltoBufer.value=o,i.uEspejo.value=0,U.visible=!0}return a.adoptar(l),z&&a.tomar(z),{escena:l,camara:d,escalaLetra:2.95,escalaLetraVertical:2.82,densidadCaballero:{apaisado:22.2,vertical:26.3},tono:{cieloAlto:new E(`#13233a`),cieloHorizonte:new E(`#35587f`),mezcla:new E(`#5f86b5`)},actualizar:Ue,antes:s?rt:void 0,orientar:Le,redimensionar(e,t){if(!z||!V)return;let n=Math.max(1,Math.round(e*Ke)),r=Math.max(1,Math.round(t*Ke));z.setSize(n,r),V.redimensionar(n,r)},liberar(){a.adoptar(l),a.soltar(),V?.liberar()},diagnostico:{caballero:W.grupo,malla:W.malla,pies:W.pies,altura:B,caminata:null,zancada:W.zancada,extra:{disco:L,llama:D,agua:U,copas:C,briznas:w.cantidad,alturaAgua:I,llamaFogata:P,fogata:J,suelo:[x,...w.mallas],postReflejo:V,objetivoReflejo:z,campamento:{tienda:xe,fogata:Se,asiento:j},diametroLuna:10,origenFuego:T}}}}export{ct as crearLago};
